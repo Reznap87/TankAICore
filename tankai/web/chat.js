@@ -191,6 +191,7 @@ selectedResult = null; selectedIndex = -1; byId('threadHistory').replaceChildren
 byId('welcome').hidden = false; byId('suggestions').hidden = false; byId('messages').hidden = true; byId('appView').classList.remove('conversation'); byId('topbar-title').textContent = 'TankAI'; document.title = 'TankAI – Dein Chat';
 }
 function resetWorkspace() {
+const fileJobsLink=byId('file-jobs-link'); if(fileJobsLink) fileJobsLink.hidden=true;
 byId('auto-skills').checked=false;
 byId('skill-store-results').replaceChildren();
 clearQuestionSearch();
@@ -207,6 +208,7 @@ document.querySelectorAll('dialog[open]').forEach(d => d.close()); byId('appView
 function sessionOk(data){return data.user?.email&&data.csrf_token?.trim?.()&&data.workspace?.id}
 function showApp(data) {
 epoch += 1; currentUser = data; csrf = String(data.csrf_token || ''); resetWorkspace(); byId('loginView').hidden = true; byId('appView').hidden = false; byId('profile-name').textContent = data.user?.display_name || data.user?.email || 'Dein Konto'; byId('profile-workspace').textContent = data.workspace?.name || 'Dein Workspace';
+const fileJobsLink=byId('file-jobs-link'); if(fileJobsLink) fileJobsLink.hidden = !data.file_jobs_enabled;
 const select = byId('workspace'); select.replaceChildren(); (data.workspaces || []).forEach(w => { const option = element('option', '', w.name + ' (' + w.role + ')'); option.value = w.id; option.selected = w.id === data.workspace?.id; select.append(option); }); setBusy(false); syncSidebar();
 }
 function setBusy(value) {
@@ -241,7 +243,7 @@ try { const data = await jsonFetch('/api/auth/me'); if (requestEpoch !== epoch) 
 catch (error) { if (requestEpoch !== epoch) return; if (error.status === 401) { showLogin(); await refreshHealth(); } else byId('loginStatus').textContent = String(error.message || error); }
 }
 async function login(event) {
-event.preventDefault();const btn=byId('loginBtn'),toggle=byId('registration-toggle');if(btn.disabled)return;btn.disabled=true;toggle.disabled=true;const requestEpoch=epoch,isRegistration=registering,email=byId('email').value.trim(),password=byId('password').value;byId('loginStatus').textContent=isRegistration?'Konto wird erstellt …':'Anmeldung wird geprüft …';const payload=isRegistration?{email,password,display_name:byId('display-name').value.trim(),tenant_name:byId('tenant-name').value.trim()}:{email,password};
+event.preventDefault();const btn=byId('loginBtn'),toggle=byId('registration-toggle');if(btn.disabled)return;btn.disabled=true;toggle.disabled=true;const requestEpoch=++epoch,isRegistration=registering,email=byId('email').value.trim(),password=byId('password').value;byId('loginStatus').textContent=isRegistration?'Konto wird erstellt …':'Anmeldung wird geprüft …';const payload=isRegistration?{email,password,display_name:byId('display-name').value.trim(),tenant_name:byId('tenant-name').value.trim()}:{email,password};
 try{const data=await jsonFetch(isRegistration?'/api/auth/register':'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(requestEpoch!==epoch)return;if(data.user?.email!==email.toLowerCase()||!sessionOk(data))throw new Error('Anmeldenachweis fehlt');byId('password').value='';showApp(data);await Promise.all([refreshHealth(),loadHistory()]);byId('loginStatus').textContent='';}
 catch(error){if(requestEpoch===epoch)byId('loginStatus').textContent=String(error.message||error);}
 finally{btn.disabled=false;toggle.disabled=false;}
