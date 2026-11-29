@@ -143,3 +143,36 @@ def test_unlisted_model_rejected(fake_nvidia, model):
     with pytest.raises(DispatchDenied):
         NvidiaFreeLLM(model=model, admit=lambda: None)
     assert fake_nvidia.events == []
+
+
+def test_provider_api_error_classifier_is_fail_safe_without_openai():
+    """The classifier must never raise at import time when openai is missing;
+    an empty tuple simply matches nothing and keeps the chat handler valid."""
+    from tankai.web.server import _provider_api_error
+
+    classes = _provider_api_error()
+    assert isinstance(classes, tuple)
+    for exc in (ValueError("x"), RuntimeError("x")):
+        assert not isinstance(exc, classes)
+
+
+def test_provider_api_error_classifier_matches_openai_transport_errors():
+    """Provider HTTP/transport failures are classified so the chat handler can
+    return a clear 502 instead of falling into the generic 500 path."""
+    import httpx
+    pytest.importorskip("openai")
+    from openai import APIConnectionError, APIStatusError, APITimeoutError
+    from tankai.web.server import _provider_api_error
+
+    classes = _provider_api_error()
+    assert classes, "openai transport error classes must be available"
+
+    request = httpx.Request("POST", "https://integrate.api.nvidia.com/v1/chat/completions")
+    status = APIStatusError("bad request", response=httpx.Response(401, request=request), body=None)
+    conn = APIConnectionError(request=request)
+    timeout = APITimeoutError(request=request)
+    for exc in (status, conn, timeout):
+        assert isinstance(exc, classes), f"{type(exc).__name__} must be classified"
+
+    # Non-provider errors must NOT be swallowed by this classifier.
+    assert not isinstance(ValueError("x"), classes)
