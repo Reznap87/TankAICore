@@ -159,8 +159,9 @@ def test_provider_api_error_classifier_is_fail_safe_without_openai():
 def test_provider_api_error_classifier_matches_openai_transport_errors():
     """Provider HTTP/transport failures are classified so the chat handler can
     return a clear 502 instead of falling into the generic 500 path."""
-    import httpx
     pytest.importorskip("openai")
+    pytest.importorskip("httpx")
+    import httpx
     from openai import APIConnectionError, APIStatusError, APITimeoutError
     from tankai.web.server import _provider_api_error
 
