@@ -13,7 +13,7 @@ RUN apt-get update \
 
 WORKDIR /workspace
 
-COPY requirements.txt requirements-dev.txt /tmp/tankai-requirements/
+COPY requirements.txt requirements-dev.txt requirements-backup.txt /tmp/tankai-requirements/
 RUN pip install --no-cache-dir -r /tmp/tankai-requirements/requirements.txt \
     && pip install --no-cache-dir -r /tmp/tankai-requirements/requirements-dev.txt
 
