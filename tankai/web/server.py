@@ -54,6 +54,21 @@ from tankai.dev_orchestrator.job_queue import (
     QueueError,
     RetryableAdmissionDenied,
 )
+
+
+def _provider_api_error():
+    """Tuple of provider HTTP/transport exception classes, if the SDK is installed.
+
+    Returning ``()`` when openai is unavailable keeps the ``except`` clause valid
+    without forcing a hard dependency; an empty tuple simply never matches.
+    """
+    try:
+        from openai import APIConnectionError, APIStatusError, APITimeoutError
+    except ImportError:
+        return ()
+    return (APIConnectionError, APIStatusError, APITimeoutError)
+
+
 from tankai.dev_orchestrator.models import (
     ExternalAgentJobSubmission,
     ExternalAgentResultReceipt,
@@ -3115,6 +3130,18 @@ location.replace('/?connection=google');
             )
         except WorkspaceRuntimeUnavailable:
             self._runtime_unavailable()
+        except _provider_api_error():
+            # Provider returned an HTTP/transport error (e.g. 401/404/timeout).
+            # Never echo provider/response details or keys to the client.
+            self.app.auth.audit(
+                "chat", user_id=context.user_id,
+                workspace_id=context.workspace_id, success=False,
+                details='{"reason":"provider_request_failed"}',
+            )
+            self._json({
+                "error": "Der KI-Provider ist derzeit nicht erreichbar oder hat die Anfrage abgelehnt. Bitte später erneut versuchen.",
+                "error_code": "provider_request_failed",
+            }, 502)
         except Exception:
             self.app.auth.audit(
                 "chat", user_id=context.user_id,
