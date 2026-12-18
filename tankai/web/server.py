@@ -42,7 +42,9 @@ from tankai.core.llm import (
     reset_llm_response_identities,
 )
 from tankai.core.nvidia_free import (
-    NvidiaFreeLLM, NVIDIA_MODEL, NVIDIA_GLM_MODEL, nvidia_free_enabled, select_nvidia_key,
+    NVIDIA_FREE_CHAT_IDS, NvidiaFreeLLM, NVIDIA_MODEL, NVIDIA_GLM_MODEL,
+    nvidia_free_chat_catalog, nvidia_free_chat_spec, nvidia_free_enabled,
+    select_nvidia_key,
 )
 from tankai.core.monetary_budget import BudgetDenied, BudgetStateError
 from tankai.core.request_dispatch import DispatchDenied
@@ -1251,6 +1253,8 @@ class Handler(BaseHTTPRequestHandler):
                                 pass
                             else:
                                 nvidia_ready = True
+                        if nvidia_ready:
+                            payload["nvidia_chat_models"] = nvidia_free_chat_catalog()
                         payload.update({
                             "nvidia_chat_available": nvidia_ready,
                             "free_route_admission_configured": self.app.free_route_enabled,
@@ -2872,18 +2876,28 @@ location.replace('/?connection=google');
         if data is None:
             return
         if (set(data) - {"message", "reply_to", "provider", "auto_skills", "temporary"}
+                        or ("temporary" in data and set(data) != {"message", "temporary"})
+                        or type(data.get("auto_skills", False)) is not bool
+                        or type(data.get("message")) is not str
+                        or ("temporary" in data and data["temporary"] is not True)
                 or ("temporary" in data and set(data) != {"message", "temporary"})
                 or type(data.get("auto_skills", False)) is not bool
                 or type(data.get("message")) is not str
                 or ("temporary" in data and data["temporary"] is not True)
-                or ("provider" in data and data["provider"] not in ("nvidia_free", "nvidia_glm"))):
+                or ("provider" in data and data["provider"] not in NVIDIA_FREE_CHAT_IDS)):
             self._json({"error": "Ungültige Chatparameter"}, 400)
             return
         temporary = data.get("temporary") is True
         if temporary and (not self.app.free_route_enabled or self.app.owner_pilot is not None):
             self._json({"error": "Schnellfragen benötigen den kostenlosen OpenRouter-Chatmodus"}, 503)
             return
-        nvidia_requested = data.get("provider") in ("nvidia_free", "nvidia_glm")
+        nvidia_requested = data.get("provider") in NVIDIA_FREE_CHAT_IDS
+        nvidia_spec: tuple[str, int] | None = None
+        if nvidia_requested:
+            nvidia_spec = nvidia_free_chat_spec(data["provider"])
+            if nvidia_spec is None:
+                self._json({"error": "Unbekanntes NVIDIA-Modell"}, 400)
+                return
         if nvidia_requested and (
             not nvidia_free_enabled() or not self.app.free_route_enabled
             or self.app.owner_pilot is not None or self.app.auth_state is None
@@ -2995,7 +3009,7 @@ location.replace('/?connection=google');
                     return
                 answer_llm = NvidiaFreeLLM(
                     admit=lambda: self.app.consume_nvidia_free_quota(context),
-                    model=NVIDIA_GLM_MODEL if data.get("provider") == "nvidia_glm" else NVIDIA_MODEL,
+                    model=nvidia_spec[0], max_tokens=nvidia_spec[1],
                 ) if nvidia_requested else tank.llm
                 tank.llm_call_budget.set_call_guard(admit_provider_call)
                 reset_llm_response_identities(answer_llm)
