@@ -42,8 +42,9 @@ from tankai.core.llm import (
     reset_llm_response_identities,
 )
 from tankai.core.nvidia_free import (
-    NvidiaFreeLLM, NVIDIA_MODEL, NVIDIA_GLM_MODEL, nvidia_free_chat_catalog,
-    nvidia_free_chat_spec, nvidia_free_enabled, select_nvidia_key,
+    NVIDIA_FREE_CHAT_IDS, NvidiaFreeLLM, NVIDIA_MODEL, NVIDIA_GLM_MODEL,
+    nvidia_free_chat_catalog, nvidia_free_chat_spec, nvidia_free_enabled,
+    select_nvidia_key,
 )
 from tankai.core.monetary_budget import BudgetDenied, BudgetStateError
 from tankai.core.request_dispatch import DispatchDenied
