@@ -1,6 +1,10 @@
 import pytest
 
-from tankai.core.nvidia_free import select_nvidia_key, nvidia_free_enabled
+from tankai.core.nvidia_free import (
+    NVIDIA_MODEL, NVIDIA_FREE_CHAT_CATALOG, NVIDIA_FREE_CHAT_IDS,
+    NVIDIA_GLM_MODEL, NVIDIA_MODELS, nvidia_free_chat_catalog, nvidia_free_chat_spec,
+    select_nvidia_key, nvidia_free_enabled,
+)
 from tankai.core.request_dispatch import DispatchDenied
 
 
@@ -177,3 +181,29 @@ def test_provider_api_error_classifier_matches_openai_transport_errors():
 
     # Non-provider errors must NOT be swallowed by this classifier.
     assert not isinstance(ValueError("x"), classes)
+
+
+def test_catalog_covers_free_chat_models():
+    assert len(NVIDIA_FREE_CHAT_CATALOG) >= 10
+    for provider_id, entry in NVIDIA_FREE_CHAT_CATALOG.items():
+        assert type(provider_id) is str and provider_id
+        model, max_tokens, label = entry
+        assert model in NVIDIA_MODELS
+        assert max_tokens in (512, 1024)
+        assert label and model != ""
+    assert {"nvidia_free", "nvidia_glm"} <= set(NVIDIA_FREE_CHAT_CATALOG)
+    assert NVIDIA_FREE_CHAT_IDS == set(NVIDIA_FREE_CHAT_CATALOG)
+
+
+def test_spec_and_catalog_agree():
+    assert nvidia_free_chat_spec("nvidia_free") == (NVIDIA_MODEL, 512)
+    assert nvidia_free_chat_spec("nvidia_glm") == (NVIDIA_GLM_MODEL, 1024)
+    public = {item["id"]: item for item in nvidia_free_chat_catalog()}
+    assert set(public) == set(NVIDIA_FREE_CHAT_CATALOG)
+    for provider_id, (model, max_tokens, _label) in NVIDIA_FREE_CHAT_CATALOG.items():
+        assert nvidia_free_chat_spec(provider_id) == (model, max_tokens)
+        assert public[provider_id]["model"] == model
+        assert public[provider_id]["max_tokens"] == max_tokens
+    assert nvidia_free_chat_spec("not-a-model") is None
+    assert nvidia_free_chat_spec(None) is None
+    assert nvidia_free_chat_spec(7) is None

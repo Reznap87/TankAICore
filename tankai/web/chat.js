@@ -223,7 +223,18 @@ byId('registration-toggle').hidden=data.registration_enabled!==true;
 if(data.registration_enabled!==true&&registering)setRegistration(false);
 if(!currentUser)return;
 if(data.user!==currentUser.user.email||data.workspace_id!==currentUser.workspace.id)throw 0;
-const provider=byId('chat-provider'); if(provider){provider.hidden=data.nvidia_chat_available!==true; if(provider.hidden&&!busy)provider.value='';}
+const provider=byId('chat-provider');
+if(provider){
+  const models=Array.isArray(data.nvidia_chat_models)?data.nvidia_chat_models:[];
+  if(models.length){
+    provider.hidden=false;
+    if(!busy||provider.value==='')provider.value='';
+    provider.replaceChildren();
+    const standard=element('option','', 'OpenRouter (Standard)'); standard.value=''; provider.append(standard);
+    models.forEach(m=>{ const option=element('option','', 'NVIDIA · '+(m.label||m.id)+' (Test)'); option.value=m.id; provider.append(option); });
+    if(provider.value===''&&models.length)provider.value='nvidia_free';
+  } else { provider.hidden=true; if(!busy)provider.value=''; }
+}
 const m=String(data.llm||'').trim(),mode=data.execution_mode==='live'&&!m?'unknown':data.execution_mode||'unknown';
 const label=mode==='live'?'Core verbunden':mode==='simulation'?'Simulation':mode==='mixed'?'Teilweise Simulation':'Modellstatus unbekannt';
 byId('health').textContent=label;byId('connection-info').dataset.mode=mode;
@@ -332,12 +343,12 @@ requestAnimationFrame(() => { byId('messages').scrollTop = byId('messages').scro
 async function runTank(event) {
 event.preventDefault(); const goal = byId('goal').value.trim(); if (busy || !goal || !currentUser) return;
 const requestEpoch = epoch; const definition = byId('dod').value.trim(); const parallel = byId('parallel').checked; const advanced = byId('advanced').checked; const selectedDirect = !advanced && selectedResult?.answer_mode === 'direct'; const parentRun = selectedDirect && selectedResult.execution_mode === 'live' && providerIdentityVerified(selectedResult,false) && typeof selectedResult.run_id === 'string' && /^[0-9a-f]{32}$/.test(selectedResult.run_id) ? selectedResult.run_id : null;
-const provider=byId('chat-provider'); const nvidia=!advanced&&provider&&!provider.hidden&&['nvidia_free','nvidia_glm'].includes(provider.value);
+const provider=byId('chat-provider'); const nvidia=!advanced&&provider&&!provider.hidden&&provider.value!=='';
 if(parentRun && (String(selectedResult.main_llm||'').startsWith('nvidia_free:')!==Boolean(nvidia))){byId('status').textContent='Bei Anbieterwechsel bitte einen neuen Chat starten.';return;}
 if(selectedDirect&&!parentRun){byId('status').textContent='Dieser ältere Verlauf hat keinen providerbestätigten Modellnachweis und kann nicht als Kontext verwendet werden. Bitte starte einen neuen Chat.';return}
 resetResult(); setBusy(true); renderHistory();
 byId('welcome').hidden = true; byId('suggestions').hidden = true; byId('messages').hidden = false; byId('appView').classList.add('conversation'); byId('questionRow').hidden = false; byId('question').textContent = goal;
-byId('status').textContent = advanced ? 'TankAI bearbeitet deine Aufgabe und prüft das Ergebnis …' : nvidia ? 'TankAI fragt '+(provider.value==='nvidia_glm'?'GLM 5.3 Flash':'GPT-OSS-20B')+' (NVIDIA-Testbetrieb) …' : 'TankAI fragt das Live-Modell …';
+byId('status').textContent = advanced ? 'TankAI bearbeitet deine Aufgabe und prüft das Ergebnis …' : nvidia ? 'TankAI fragt '+(provider.selectedOptions[0]?provider.selectedOptions[0].text.replace(/^NVIDIA · /u,''):'NVIDIA')+' (NVIDIA-Testbetrieb) …' : 'TankAI fragt das Live-Modell …';
 try {
 const data = await jsonFetch(advanced ? '/api/run' : '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(advanced ? { goal, definition_of_done: definition, parallel } : { message: goal, ...(parentRun ? {reply_to:parentRun} : {}), ...(nvidia ? {provider:provider.value} : {}), ...(byId('auto-skills').checked ? {auto_skills:true} : {}) }) });
 if (requestEpoch !== epoch) return;
