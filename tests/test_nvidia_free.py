@@ -187,11 +187,14 @@ def test_catalog_covers_free_chat_models():
     assert len(NVIDIA_FREE_CHAT_CATALOG) >= 10
     for provider_id, entry in NVIDIA_FREE_CHAT_CATALOG.items():
         assert type(provider_id) is str and provider_id
-        model, max_tokens, label = entry
+        model, max_tokens, label, modalities = entry
         assert model in NVIDIA_MODELS
         assert max_tokens in (512, 1024)
         assert label and model != ""
+        assert modalities in ("text", "text+image")
     assert {"nvidia_free", "nvidia_glm"} <= set(NVIDIA_FREE_CHAT_CATALOG)
+    assert "inkling-2-small" in NVIDIA_FREE_CHAT_CATALOG
+    assert sum(1 for e in NVIDIA_FREE_CHAT_CATALOG.values() if e[3] == "text+image") >= 4
     assert NVIDIA_FREE_CHAT_IDS == set(NVIDIA_FREE_CHAT_CATALOG)
 
 
@@ -200,10 +203,11 @@ def test_spec_and_catalog_agree():
     assert nvidia_free_chat_spec("nvidia_glm") == (NVIDIA_GLM_MODEL, 1024)
     public = {item["id"]: item for item in nvidia_free_chat_catalog()}
     assert set(public) == set(NVIDIA_FREE_CHAT_CATALOG)
-    for provider_id, (model, max_tokens, _label) in NVIDIA_FREE_CHAT_CATALOG.items():
+    for provider_id, (model, max_tokens, _label, modalities) in NVIDIA_FREE_CHAT_CATALOG.items():
         assert nvidia_free_chat_spec(provider_id) == (model, max_tokens)
         assert public[provider_id]["model"] == model
         assert public[provider_id]["max_tokens"] == max_tokens
+        assert public[provider_id]["modalities"] == modalities
     assert nvidia_free_chat_spec("not-a-model") is None
     assert nvidia_free_chat_spec(None) is None
     assert nvidia_free_chat_spec(7) is None

@@ -13,23 +13,27 @@ NVIDIA_MODEL = "openai/gpt-oss-20b"
 NVIDIA_GLM_MODEL = "z-ai/glm-5.3-flash"
 NVIDIA_MODELS = frozenset({NVIDIA_MODEL, NVIDIA_GLM_MODEL})
 
-# Free text/chat models published on the NVIDIA NIM preview page.
-# ids: provider value sent by the client; model: model id accepted by the API;
-# max_tokens: per-model ceiling; label: human readable name.
-NVIDIA_FREE_CHAT_CATALOG: dict[str, tuple[str, int, str]] = {
-    "nvidia_free": (NVIDIA_MODEL, 512, "GPT-OSS-20B"),
-    "nvidia_glm": (NVIDIA_GLM_MODEL, 1024, "GLM 5.3 Flash"),
-    "inkling-2-mini": ("thinkingmachines/inkling-2-mini", 512, "Inkling 2 Mini"),
-    "kimi-k3.1-pro": ("moonshotai/kimi-k3_1-pro", 512, "Kimi K3.1 Pro"),
-    "nemotron-3.5-bolt-e4b": ("nvidia/nemotron-3.5-bolt-e4b", 512, "Nemotron 3.5 Bolt E4B"),
-    "minimax-m3.1-flash": ("minimaxai/minimax-m3.1-flash", 512, "MiniMax-M3.1 Flash"),
-    "nemotron-3.5-super-vl-120b-a12b": ("nvidia/nemotron-3.5-super-vl-120b-a12b", 1024, "Nemotron 3.5 Super VL"),
-    "step-5-preview": ("stepfun-ai/step-5-preview", 1024, "Step 5 Preview"),
-    "glm-5-3-flash": ("z-ai/glm-5-3-flash", 1024, "GLM 5.3 Flash (Z.ai)"),
-    "nemotron-3.5-lightning-30b-a3b": ("nvidia/nemotron-3.5-lightning-30b-a3b", 512, "Nemotron 3.5 Lightning"),
-    "laguna-xs-2.1": ("poolside/laguna-xs-2.1", 512, "Laguna XS 2.1"),
-    "nemotron-3-ultra-550b-a55b": ("nvidia/nemotron-3-ultra-550b-a55b", 1024, "Nemotron 3 Ultra"),
-    "nemotron-3-nano-omni-30b-a3b-reasoning": ("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", 1024, "Nemotron 3 Nano Omni"),
+# Free text/chat models published on the NVIDIA NIM preview page (28 models,
+# of which these accept chat input). ids: provider value sent by the client;
+# model: model id accepted by the API; max_tokens: per-model ceiling;
+# label: human readable name; modalities: what the client may send.
+# Specialised preview services (deciders, NER, pose, audio, tabular, guard)
+# are intentionally not chat models and stay out of the selector.
+NVIDIA_FREE_CHAT_CATALOG: dict[str, tuple[str, int, str, str]] = {
+    "nvidia_free": (NVIDIA_MODEL, 512, "GPT-OSS-20B", "text"),
+    "nvidia_glm": (NVIDIA_GLM_MODEL, 1024, "GLM 5.3 Flash", "text"),
+    "inkling-2-mini": ("thinkingmachines/inkling-2-mini", 512, "Inkling 2 Mini", "text+image"),
+    "inkling-2-small": ("thinkingmachines/inkling-2-small", 512, "Inkling 2 Small", "text+image"),
+    "kimi-k3.1-pro": ("moonshotai/kimi-k3_1-pro", 512, "Kimi K3.1 Pro", "text"),
+    "nemotron-3.5-bolt-e4b": ("nvidia/nemotron-3.5-bolt-e4b", 512, "Nemotron 3.5 Bolt E4B", "text"),
+    "minimax-m3.1-flash": ("minimaxai/minimax-m3.1-flash", 512, "MiniMax-M3.1 Flash", "text+image"),
+    "nemotron-3.5-super-vl-120b-a12b": ("nvidia/nemotron-3.5-super-vl-120b-a12b", 1024, "Nemotron 3.5 Super VL", "text+image"),
+    "step-5-preview": ("stepfun-ai/step-5-preview", 1024, "Step 5 Preview", "text+image"),
+    "glm-5-3-flash": ("z-ai/glm-5-3-flash", 1024, "GLM 5.3 Flash (Z.ai)", "text"),
+    "nemotron-3.5-lightning-30b-a3b": ("nvidia/nemotron-3.5-lightning-30b-a3b", 512, "Nemotron 3.5 Lightning", "text"),
+    "laguna-xs-2.1": ("poolside/laguna-xs-2.1", 512, "Laguna XS 2.1", "text"),
+    "nemotron-3-ultra-550b-a55b": ("nvidia/nemotron-3-ultra-550b-a55b", 1024, "Nemotron 3 Ultra", "text"),
+    "nemotron-3-nano-omni-30b-a3b-reasoning": ("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", 1024, "Nemotron 3 Nano Omni", "text+image"),
 }
 NVIDIA_FREE_CHAT_IDS = frozenset(NVIDIA_FREE_CHAT_CATALOG)
 NVIDIA_MODELS = frozenset(entry[0] for entry in NVIDIA_FREE_CHAT_CATALOG.values())
@@ -45,10 +49,17 @@ def nvidia_free_chat_spec(provider_id: str) -> tuple[str, int] | None:
     return None
 
 
+def nvidia_free_chat_modalities(provider_id: str) -> str | None:
+    """Return the input modalities of a catalog entry, or None."""
+    entry = NVIDIA_FREE_CHAT_CATALOG.get(provider_id) if isinstance(provider_id, str) else None
+    return entry[3] if entry is not None else None
+
+
 def nvidia_free_chat_catalog() -> list[dict]:
     """Bounded, public-safe catalog for the provider selector."""
     return [
-        {"id": provider_id, "model": entry[0], "max_tokens": entry[1], "label": entry[2]}
+        {"id": provider_id, "model": entry[0], "max_tokens": entry[1],
+         "label": entry[2], "modalities": entry[3]}
         for provider_id, entry in NVIDIA_FREE_CHAT_CATALOG.items()
     ]
 
