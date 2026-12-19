@@ -231,7 +231,7 @@ if(provider){
     if(!busy||provider.value==='')provider.value='';
     provider.replaceChildren();
     const standard=element('option','', 'OpenRouter (Standard)'); standard.value=''; provider.append(standard);
-    models.forEach(m=>{ const option=element('option','', 'NVIDIA · '+(m.label||m.id)+' (Test)'); option.value=m.id; provider.append(option); });
+    models.forEach(m=>{ const modality=(m.modalities==='text+image')?' · Bild':''; const option=element('option','', 'NVIDIA · '+(m.label||m.id)+modality+' (Test)'); option.value=m.id; provider.append(option); });
     if(provider.value===''&&models.length)provider.value='nvidia_free';
   } else { provider.hidden=true; if(!busy)provider.value=''; }
 }
